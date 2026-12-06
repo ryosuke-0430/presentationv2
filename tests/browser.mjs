@@ -1,0 +1,120 @@
+import assert from 'node:assert/strict';
+import {spawn} from 'node:child_process';
+import {readFile} from 'node:fs/promises';
+import {createInterface} from 'node:readline';
+import path from 'node:path';
+import {chromium} from 'playwright';
+
+const asgi = process.argv.includes('--asgi');
+const launch = process.env.DEMO_BROWSER ? {executablePath:process.env.DEMO_BROWSER} : {};
+const browser = await chromium.launch(launch);
+const context = await browser.newContext();
+let worker;
+try {
+  if (asgi) {
+    worker = spawn(process.env.DEMO_PYTHON || 'python',
+      ['-u','-m','tests.browser_transport',...process.argv.filter(x=>x==='--pipe-wakeup')],
+      {stdio:['pipe','pipe','inherit'], env:{...process.env,PYTHONUTF8:'1'}});
+    const lines = createInterface({input:worker.stdout})[Symbol.asyncIterator]();
+    assert.equal(JSON.parse((await lines.next()).value).ready,true);
+    let queue = Promise.resolve();
+    await context.route('http://127.0.0.1:**/*',async route=>{
+      const req = route.request(), url = new URL(req.url());
+      if (['5173','5174'].includes(url.port)) {
+        const base = path.resolve('apps',url.port==='5173'?'app_a':'app_b','dist');
+        const local = path.resolve(base,'.'+(url.pathname==='/'?'/index.html':url.pathname));
+        assert(local.startsWith(base+path.sep));
+        const contentType = {'.html':'text/html; charset=utf-8','.css':'text/css','.js':'text/javascript'}[path.extname(local)];
+        if (!contentType) return route.abort();
+        return route.fulfill({body:await readFile(local),contentType});
+      }
+      const action = queue.then(async()=>{
+        worker.stdin.write(JSON.stringify({method:req.method(),url:req.url(),headers:req.headers(),body:req.postData()||''})+'\n');
+        const response=JSON.parse((await lines.next()).value);
+        assert(!response.error,response.error);
+        await route.fulfill(response);
+      });
+      queue=action.catch(()=>{});
+      await action;
+    });
+  }
+  const page = await context.newPage();
+  page.setDefaultTimeout(18000);
+  page.on('pageerror',err=>console.error('PAGE ERROR',err.message));
+  for(const [port,suffix,title,query,answer,id,detail] of [
+    [5173,'','要件回答支援',null,'CASE-001','CASE-001','緊急用アカウント'],
+    [5174,'','社内申請レビュー',null,'部門長承認が必要','RULE-001','100000円'],
+    [5173,'/?agent=b','要件回答支援','9万円のPC購入申請','金額条件による部門長承認は不要','RULE-001','100000円']
+  ]) {
+    if (process.argv.includes('--only-a') && (port !== 5173 || suffix)) continue;
+    await page.goto('http://127.0.0.1:'+port+suffix);
+    assert.equal(await page.locator('h1').innerText(),title);
+    if(query) await page.getByRole('textbox',{name:'業務入力'}).fill(query);
+    const responsePromise=page.waitForResponse(r=>r.url().endsWith('/api/chat'));
+    await page.getByRole('button',{name:port===5174?'審査にかける':'実行する'}).click();
+    const response=await responsePromise;
+    assert.equal(new URL(response.url()).port,port===5174||suffix?'8002':'8001');
+    assert.equal(response.status(),200,await response.text());
+    const draftHas=t=>page.waitForFunction(t=>document.querySelector('textarea[aria-label="回答案編集"]')?.value.includes(t),t);
+    if(port===5174) await page.locator('.b-next').waitFor(); else await draftHas(answer);
+    const answerText=async()=>port===5174?page.frameLocator('iframe[title="MCP業務固有UI"]').locator('#verdict').innerText():page.getByRole('textbox',{name:'回答案編集'}).inputValue();
+    await page.getByRole('button',{name:'共通部品を表示'}).click();
+    const drawer=page.getByRole('complementary',{name:'共通部品の構成'});
+    await drawer.locator('.reuse-node:not(.own)').filter({hasText:'SearchStep'}).waitFor();
+    await drawer.locator('.reuse-node.own').filter({hasText:port===5174||suffix?'review_purchase':'回答書エディタ'}).first().waitFor();
+    // Map and page are linked both ways.
+    await drawer.locator('.reuse-node').filter({hasText:'検索結果UI'}).click();
+    await page.locator('.mcp[data-reuse=search].reuse-flash').waitFor();
+    await page.locator('.reuse-badge').filter({hasText:'検索UI'}).click();
+    await drawer.locator('[data-key=searchUI].reuse-flash').waitFor();
+    const frame = page.frameLocator('iframe[title="MCP検索結果"]');
+    await frame.locator('#filter').fill(id);
+    const row = frame.locator('article').filter({hasText:id});
+    await row.getByRole('button',{name:'詳細を取得'}).click();
+    await row.getByText(detail,{exact:false}).waitFor();
+    await frame.getByText('MCPで詳細取得完了').waitFor();
+    for(const marker of ['RUN_STARTED','STEP_STARTED: search','tools/list → tools/call search_documents 完了',...(port===5174||suffix?['STEP_STARTED: review_purchase','tools/list → tools/call review_purchase 完了','STEP_STARTED: '+(suffix?'normal_route':'approval_required')]:['STEP_STARTED: draft']),'Agent.run completed','RUN_FINISHED','resources/read 完了','tools/call get_document 完了']){
+      await page.locator('.event').filter({hasText:marker}).first().waitFor();
+    }
+    if(port===5173&&!suffix){
+      const editor=page.getByRole('textbox',{name:'回答案編集'});
+      await editor.fill('編集済み回答');
+      assert.equal(await editor.inputValue(),'編集済み回答');
+      assert.equal(await page.locator('.app-a .editor-layout').count(),1);
+      assert.equal(await page.locator('iframe[title="MCP業務固有UI"]').count(),0);
+      // A rerun must not overwrite an edited draft.
+      await page.getByRole('button',{name:'入力例'}).click();
+      await page.getByRole('button',{name:'実行する'}).click();
+      await page.locator('.a-pending').waitFor();
+      assert.equal(await editor.inputValue(),'編集済み回答');
+      await page.getByRole('button',{name:'新しい回答案に置き換える'}).click();
+      await draftHas(answer);
+      await page.locator('.a-request').filter({hasText:'多要素認証'}).waitFor();
+    }else{
+      const review=page.frameLocator('iframe[title="MCP業務固有UI"]');
+      await review.locator('#verdict').filter({hasText:answer}).waitFor();
+      assert.equal(await review.locator('#amount').innerText(),suffix?'90,000円':'150,000円');
+      await review.getByRole('checkbox').first().check();
+      await review.locator('#progress').filter({hasText:suffix?'確認済み 1/2':'確認済み 1/3'}).waitFor();
+      if(port===5174){
+        assert.equal(await page.locator('.app-b .b-stamp.wait').filter({hasText:'承認待ち'}).count(),1);
+        await page.getByRole('textbox',{name:'金額'}).fill('200000');
+        await page.locator('.b-stale').waitFor();
+        assert(await page.getByRole('button',{name:'部門長に承認依頼を出す'}).isDisabled());
+        await page.getByRole('button',{name:'15万'}).click();
+        assert.equal(await page.locator('.b-stale').count(),0);
+        await page.getByRole('button',{name:'部門長に承認依頼を出す'}).click();
+        await page.locator('.b-done').waitFor();
+      }
+    }
+    if (process.env.DEMO_SCREENSHOTS) {
+      const file = suffix ? 'switch' : port === 5173 ? 'app-a' : 'app-b';
+      await page.screenshot({path:path.join(process.env.DEMO_SCREENSHOTS,file+'.png'),fullPage:true});
+    }
+    console.log(JSON.stringify({mode:asgi?'ASGI relay':'TCP',browser:browser.version(),port,suffix,backend:response.url(),title,answer:await answerText(),detail:await row.innerText(),activity:await page.locator('.event').allInnerTexts()}));
+  }
+} finally {
+  worker?.stdin.end();
+  await browser.close();
+}
+

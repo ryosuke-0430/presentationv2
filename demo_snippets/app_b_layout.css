@@ -1,0 +1,37 @@
+/* App B: soft ringi in enji (deep crimson). Pale ground, white rounded fields, stamps land as the workflow runs. */
+:root{--bg:#fbf4f4;--ink:#3b2326;--mute:#86696c;--shu:#a8323e;--tint:#f6dfe1}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.7 'Zen Maru Gothic','Noto Sans JP','Yu Gothic UI',sans-serif}
+.app-b{container-type:inline-size;padding:clamp(24px,3.5vw,44px) max(4vw,20px) 110px}
+.b-head{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:20px}
+.b-kind{margin:0;font-size:14px;font-weight:700;color:var(--shu)}
+.b-head h1{margin:0;font-size:clamp(30px,3.6vw,40px);line-height:1.15;letter-spacing:-.01em}
+.b-head p{margin:6px 0 0;color:var(--mute)}
+.b-stamps{display:flex;gap:10px;margin:0;padding:12px 18px;list-style:none;background:#fff;border-radius:24px}
+.b-stamp{text-align:center;font-size:13px;color:var(--mute)}
+.b-stamp i{display:grid;place-items:center;width:58px;height:58px;margin-top:4px;border-radius:50%;border:2px dashed #e6c9cc;font-size:14px;font-weight:700;font-style:normal;line-height:1}
+.b-stamp.on i{border:2.5px solid var(--shu);color:var(--shu);transform:rotate(-8deg);animation:press .3s cubic-bezier(.3,1.6,.5,1)}
+.b-stamp.wait i{border:2px dashed var(--shu);color:var(--shu);font-size:12px}
+.b-stamp.skip i{border:2px solid #d8c6c8;color:var(--mute)}
+@keyframes press{from{transform:scale(1.6) rotate(-8deg);opacity:0}}
+@media(prefers-reduced-motion:reduce){.b-stamp.on i{animation:none}}
+.b-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) minmax(0,.9fr);gap:18px;margin-top:24px;align-items:start}
+h2{font-size:17px;margin:0 0 8px}
+.b-row{display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:6px 8px 6px 18px;margin-bottom:8px}
+.b-row label{width:4.5em;flex:none;color:var(--mute)}
+.b-row:focus-within{box-shadow:0 0 0 3px var(--tint)}
+input,select{flex:1;font:inherit;font-weight:700;color:var(--ink);background:transparent;border:0;padding:8px 6px;min-height:44px;outline:none}
+.b-amount{flex:1;display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.b-amount input{width:7em;flex:none;text-align:right;font-variant-numeric:tabular-nums}
+.b-amount button{min-height:34px;padding:0 12px;font:inherit;font-size:13px;color:var(--ink);background:var(--bg);border:0;border-radius:999px;cursor:pointer}
+.b-amount button[aria-pressed=true]{background:var(--ink);color:#fff}
+.b-go{width:100%;min-height:52px;margin-top:6px;border:0;border-radius:999px;background:var(--ink);color:#fff;font:inherit;font-weight:700;font-size:17px;cursor:pointer;transition:transform .12s}
+.b-go:hover{background:#5a3539}.b-go:active{transform:scale(.98)}.b-go:disabled{opacity:.5}
+.b-next{display:flow-root;margin-top:12px}
+.b-next p{margin:0 0 8px;font-size:14px}
+.b-done{padding:10px 14px;border-radius:16px;background:#e6f4ea;color:#1e6b3a}
+.b-stale{margin:0 0 8px;padding:10px 14px;border-radius:16px;background:#fff3cd;color:#7a4d00;font-size:14px}
+.stale .mcp{opacity:.45}
+.b-result,.b-rules{background:#fff;border-radius:24px;padding:18px 20px}
+@container (max-width:1100px){.b-body{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.b-form{grid-column:1/-1}}
+@container (max-width:640px){.b-body{grid-template-columns:minmax(0,1fr)}.b-stamp i{width:48px;height:48px}}

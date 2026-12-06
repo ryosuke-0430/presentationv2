@@ -1,0 +1,2 @@
+# Fully pinned runtime used by the demo.
+-r requirements.lock

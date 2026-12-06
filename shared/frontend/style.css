@@ -1,0 +1,58 @@
+/* Shared styles cover shared parts only; each app owns its whole look.
+   Soft: rounded shapes, pale fills. Shared parts are pale lavender-grey with a dotted edge, app parts take the app's colour. */
+.mcp{margin:8px 0 0;padding:10px 12px;background:#fff;border-radius:18px;color:#2a3140}
+.mcp-label{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline;font:13px/1.4 'Zen Maru Gothic','Noto Sans JP',sans-serif;color:#7a8291;margin-bottom:4px}
+.mcp-label span{font-weight:700;color:#4b5363}
+.mcp-label code{font:12px ui-monospace,Consolas,monospace;overflow-wrap:anywhere}
+.mcp iframe{border-radius:12px}
+.ws-empty{margin:8px 0;font-size:14px;opacity:.6}
+
+.reuse-toggle{position:fixed;right:22px;bottom:22px;z-index:1001;min-height:50px;padding:0 24px;border:0;border-radius:999px;background:#2d3142;color:#fff;font:700 15px 'Zen Maru Gothic','Noto Sans JP',sans-serif;box-shadow:0 4px 14px rgba(30,35,60,.2);cursor:pointer;transition:transform .12s}
+.reuse-toggle:hover{transform:translateY(-1px)}
+.reuse-toggle[aria-pressed=true]{background:#fff;color:#2d3142}
+.reuse-drawer{position:fixed;top:12px;right:12px;bottom:12px;z-index:1000;width:min(450px,calc(100vw - 24px));overflow:auto;padding:26px 22px 96px;background:#fff;color:#2d3142;border-radius:28px;box-shadow:0 10px 40px rgba(30,35,60,.18);font:14px/1.5 'Zen Maru Gothic','Noto Sans JP',sans-serif}
+.reuse-drawer h2{margin:0;font-size:23px;line-height:1.2}
+.reuse-drawer header p{margin:6px 0 14px;color:#6b7080}
+.reuse-ratio{display:flex;gap:6px;margin-bottom:18px}
+.reuse-seg{min-width:76px;padding:10px 14px;border-radius:18px}
+.reuse-seg b{display:block;font:700 30px/1 'Inter',sans-serif;font-variant-numeric:tabular-nums}
+.reuse-seg span{font-size:13px}
+.reuse-seg.shared,.reuse-node:not(.own){background:#eef0f6;color:#3d4256}
+.reuse-node:not(.own):not(.pending){outline:1.5px dashed #b9bed0;outline-offset:-1.5px}
+.reuse-seg.own,.reuse-node.own{background:var(--reuse-own);color:#fff}
+.reuse-seg.other,.reuse-node.own.other{background:#6b7080;color:#fff}
+.reuse-layer{display:grid;grid-template-columns:88px minmax(0,1fr);gap:10px;padding:8px 0}
+.reuse-layer h3{margin:8px 0 0;font-size:13px;color:#8a8fa0}
+.reuse-nodes{display:flex;flex-wrap:wrap;gap:6px}
+.reuse-nodes.flow{gap:6px 16px}
+.reuse-nodes.flow .reuse-node:not(:last-child)::after{content:'';position:absolute;right:-13px;top:50%;width:10px;height:10px;margin-top:-5px;border-radius:50%;background:#d5d8e3}
+.reuse-node{position:relative;flex:1 1 140px;padding:8px 12px;border-radius:14px;opacity:.4;transition:opacity .3s}
+.reuse-node.lit{opacity:1}
+.reuse-node.pending{opacity:1;background:#fff;border:1.5px dashed #d5d8e3;color:#8a8fa0}
+.reuse-node em{display:block;font-style:normal;font-size:12px;font-weight:700;opacity:.8}
+.reuse-node strong{display:block;font-size:14px;overflow-wrap:anywhere}
+.reuse-node span{display:block;font-size:12px;opacity:.85;overflow-wrap:anywhere}
+.reuse-log{margin-top:16px;background:#f6f7fa;border-radius:18px;padding:10px 14px}
+.reuse-log summary{font-weight:700;cursor:pointer}
+.reuse-log .event{display:grid;grid-template-columns:62px minmax(0,1fr);gap:8px;padding:5px 0}
+.reuse-log time{font:12px/1.7 ui-monospace,Consolas,monospace;color:#8a8fa0}
+.reuse-log .event strong{font-size:12px}
+.reuse-log .event p{margin:0;font-size:13px;overflow-wrap:anywhere}
+@media(prefers-reduced-motion:reduce){.reuse-node,.reuse-toggle{transition:none}}
+
+@media(min-width:1100px){body.reuse-on{margin-right:470px}}
+body.reuse-on{padding-top:18px}
+body.reuse-on [data-shared],body.reuse-on [data-own]{position:relative;outline:2.5px dashed #7c82a0;outline-offset:5px;border-radius:20px}
+body.reuse-on [data-own]{outline:2.5px solid var(--reuse-own)}
+.reuse-badges{position:absolute;top:0;left:0;width:0;height:0;z-index:999}
+.reuse-badge{position:absolute;padding:2px 12px;border:0;border-radius:999px;background:#7c82a0;color:#fff;font:700 12px/1.6 'Zen Maru Gothic','Noto Sans JP',sans-serif;white-space:nowrap;cursor:pointer;box-shadow:0 1px 3px rgba(30,35,60,.2)}
+.reuse-badge.own{background:var(--reuse-own)}
+.reuse-badge:hover{filter:brightness(1.1);text-decoration:underline}
+button.reuse-node{font:inherit;text-align:left;border:0;cursor:pointer;color:inherit}
+button.reuse-node:hover{opacity:1;filter:brightness(.97)}
+button.reuse-node:focus-visible,.reuse-badge:focus-visible{outline:2px solid #2d3142;outline-offset:2px}
+.reuse-flash{animation:reuse-flash 1.6s ease-out}
+@keyframes reuse-flash{0%,40%{box-shadow:0 0 0 6px color-mix(in srgb,var(--reuse-own) 45%,transparent)}100%{box-shadow:0 0 0 0 transparent}}
+@media(prefers-reduced-motion:reduce){.reuse-flash{animation:none;box-shadow:0 0 0 4px color-mix(in srgb,var(--reuse-own) 45%,transparent)}}
+body.reuse-on :is([data-shared],[data-own])>:first-child{margin-top:16px}
+body.reuse-on .mcp{margin-top:28px}

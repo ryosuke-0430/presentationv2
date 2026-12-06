@@ -1,0 +1,13 @@
+.venv/
+node_modules/
+__pycache__/
+*.pyc
+*.log
+**/dist/
+.mcp-view.html
+.baseline.json
+
+.mcp-review.html
+rehearsal-local/
+rehearsal-local-v2/
+rehearsal-*/

@@ -1,0 +1,78 @@
+# AIアプリ再利用デモ v0.3 — 独自UIとWorkflowの組み替え
+
+v0.2からの改修版。**実LLM・APIキー不要。** 本版はソース改修済みですが、実SDKを使う結合試験・ブラウザ試験は未実施です。v0.2の発表PCでの成功結果は本版に引き継ぎません。
+
+## 1. 今回の見せ場
+
+| 技術 | AとBでの使い方 |
+|---|---|
+| TanStack AI | 画面構成が異なっても共通の `useWorkspace`（useChat、SSE接続、状態管理）を使う |
+| AG-UI | 同じ通信契約。Aの画面からBのバックエンドへの接続切替も維持 |
+| MAF | A: SearchStep → DraftStep。B: 同じSearchStep → ReviewStep → 承認必要／不要／保留の分岐。共通Agent実行関数を利用 |
+| MCP | 既存の文書検索Server（9000）に加え、B固有の購入判定Server（9001）を追加。既存Serverの再起動は不要 |
+| MCP Apps | 共通検索結果UIを双方で使用し、Bには判定ツールに紐づく業務固有UIも配置 |
+
+**見た目はA・Bで完全に別物、共通化するのは裏側だけ**という構成です。共通部品（`shared/frontend`）は画面を持たない `useWorkspace`（通信・状態）と `McpAppHost`、および「共通部品を表示」パネル（`ReuseInspector`）だけで、ヘッダー・入力欄・配色などの画面はすべて各アプリが持ちます。A＝青をアクセントにした業務SaaS型の回答書エディタ（Inter／Noto Sans JP）、B＝丸ゴシック（Zen Maru Gothic）・臙脂（えんじ）のやわらかい稟議書（チャット入力なし、フォームから `ws.send()`。審査が進むと決裁欄に印が押される）。AとBは方向性を意図的に変えている。
+
+画面右下の「共通部品を表示」を押すと、(1) 画面上の共通部分（灰色の点線）とアプリ固有部分（アプリ色の実線）に枠とラベルが付き、(2) 右側に「画面 → フロント部品 → AG-UI → Workflow(MAF) → バックエンド → MCP Server」の構成図が開きます。構成図のWorkflowとMCPのアプリ固有ノードは実行時の実イベント（STEP_STARTED・mcp_ui）から描画し、ログ（LIVE ACTIVITY）もこのパネル内に表示します。
+
+Aの回答編集画面は通常のReactによる独自UIです。Bの申請フォーム・処理経路・レイアウトもReactで、判定ダッシュボード内の金額・判定・チェック項目はMCP Appが表示します。チェックは画面内だけで完結し、本当の承認や保存は行いません。判定データはMCPツールの実行結果を用い、表示用の固定値を置きません。モデル推論だけはスタブです（業務判定は決定的なPythonコード）。
+
+## 2. 初回セットアップ（Windows PowerShell）
+
+旧版を停止し、新しいフォルダーへZIPを展開してください。v0.2を上書きしないことを推奨します。以下はv0.3の `ai-reuse-demo` フォルダーで実行します。
+
+```powershell
+py -3.14 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+npm.cmd ci
+npm.cmd exec -- playwright install chromium
+npm.cmd run build:view
+```
+
+発表PCでv0.2を実行した際はPython 3.14系も使われていました。v0.3ではv0.2の依存バージョンを維持し、3.13をセットアップ例としています。すでに動作するPythonがある場合はそのバージョンを使用できますが、v0.3の結合確認は必要です。
+
+## 3. 先に受入リハーサルを実行
+
+5173、5174、8001、8002、9000、9001の全ポートを空け、Bの追加ファイルが未配置の状態で実行します。
+
+```powershell
+.\.venv\Scripts\python.exe -m tests.rehearse --evidence rehearsal-v04
+```
+
+単体、ビルド、A単独操作、B追加、Bビルド、結合試験、ChromiumのE2E、差分計測、リセットを2周実施します。`summary.json` の `ok=true` と個別ログを確認してください。Bでは承認必要／不要／保留の分岐を結合テストし、ブラウザでは別レイアウト、MCP Appsのチェック操作、Aの回答編集、接続切替、共通検索UIの詳細取得を検証します。
+
+## 4. 発表時の操作
+
+| ターミナル | コマンド（各行頭は `.\.venv\Scripts\python.exe`） | 用途 |
+|---|---|---|
+| 1 | `scripts/demo.py mcp` | 共有MCP Server 9000 |
+| 2 | `scripts/demo.py baseline` → `scripts/demo.py a` | AのUI 5173、API 8001 |
+| 3 | `scripts/demo.py create-b` → `scripts/demo.py compare` → `scripts/demo.py b` | Bの追加・比較・起動。B用MCP UIをビルドし、MCP 9001・API 8002・UI 5174を起動 |
+
+A: http://127.0.0.1:5173/ で入力例を実行。右の過去事例を詳細取得し、中央の回答書を編集。右下「共通部品を表示」で構成図と共通部分の枠を表示。
+
+B: http://127.0.0.1:5174/ で申請フォーム（既定値15万円）の「審査にかける」を押す。右上の決裁欄に「受付→照合→審査」の印が押されて部門長欄が「承認待ち」になり、判定MCP Appと共通規定検索UIが表示されることを確認。チェック項目を操作。「9万」ボタンで承認不要側の分岐、「空欄」で保留分岐。結果の下の「部門長に承認依頼を出す」で次の操作まで進める（実送信はしない）。金額を変えると古い結果である旨が出る。「共通部品を表示」でAと同じ共通部品の上にB固有部分が載っていることを示す。
+
+接続切替: http://127.0.0.1:5173/?agent=b を開いて `9万円のPC購入申請` を実行。A独自レイアウトを維持してBの回答と追加MCP Appを表示する。
+
+リセット: Bの起動ターミナルでCtrl+C。その後 `scripts/demo.py reset-b` → `scripts/demo.py compare`。編集されたBファイルは誤削除防止のためリセットを拒否します。AとMCP Serverは停止せずに再実演できます。AのURLから `?agent=b` を取り除いてください。
+
+## 5. 新規実装と再利用の境界
+
+`demo_snippets/` のB固有ファイルを `apps/app_b/` にコピーします。`business.py`、`workflow.py`、`mcp_service.py`、`review.js`、`review.html`、`layout.css`、`main.py`、`main.jsx` の8ファイルすべてを計上します。事前に用意した見本・既存のHTMLエントリー・架空の規定データ・起動設定・v0.3への共通部品改修はデモ中の追加差分とは別です。
+
+| 共通資産 | ソース |
+|---|---|
+| TanStack AIの共通hook・汎用UI部品 | `shared/frontend/ChatWorkspace.jsx` |
+| MCP Apps Host | `shared/frontend/McpAppHost.jsx` |
+| AG-UI/FastAPIの共通エンドポイント | `shared/backend/server.py` |
+| MAF SearchStepとAgent実行 | `shared/backend/workflow.py` |
+| MCPクライアント共通処理 | `shared/backend/mcp_client.py` |
+| 共有文書MCP Server・検索MCP App | `mcp_server/`、`view/` |
+
+`compare` はv0.3のA完成時点を基準とし、既存資産のSHA-256を比較します。生成済みUI HTML・dist・キャッシュ等は対象外です。物理行数は空行を含み、機能量や工数削減率の指標ではありません。
+
+## 6. 制約
+
+ローカルの架空データ・信頼済みUIのみを扱う技術デモです。実際の承認、認証認可、永続化、実LLMによる推論、自律ツール選択、外部フレームワークとの相互運用、工数削減率は対象外です。判定用MCP Serverは共通検索から受け取った規定データを評価します（本番でのデータ真正性保証は対象外）。旧発表HTMLは新実装の結合検証後に更新します。
