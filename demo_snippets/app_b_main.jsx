@@ -5,7 +5,8 @@ import {useWorkspace,SearchView,ExtraView,ReuseInspector} from '../../shared/fro
 
 const ITEMS=['業務用PC','ノートパソコン','情報機器（モニター）'];
 // What the approver column shows, and what the applicant can do next, for each workflow branch.
-const NEXT={approval_required:['承認待ち','wait','部門長に承認依頼を出す'],normal_route:['不要','skip','申請を提出する'],hold_review:['保留','skip',null]};
+// approval_required pauses the Workflow; the button resumes it (in the demo, the applicant's screen stands in for the head).
+const NEXT={approval_required:['承認待ち','wait','部門長として承認する'],approved:['承認','on',null],normal_route:['不要','skip','申請を提出する'],hold_review:['保留','skip',null]};
 
 function App(){
   const ws=useWorkspace({endpoint:'http://127.0.0.1:8002'});
@@ -13,7 +14,7 @@ function App(){
   const [sentForm,setSentForm]=useState(null),[done,setDone]=useState(false);
   const set=k=>e=>setForm({...form,[k]:k==='amount'?e.target.value.replace(/\D/g,''):e.target.value});
   const apply=e=>{e.preventDefault();if(ws.send(`${form.item}の購入申請を確認してください。`+(form.amount?`金額は${form.amount}円。`:'')+`目的：${form.purpose}`)){setSentForm(form);setDone(false)}};
-  const branch=ws.steps.find(s=>NEXT[s]), next=branch&&NEXT[branch];
+  const branch=ws.steps.findLast(s=>NEXT[s]), next=branch&&NEXT[branch];
   const stale=ws.extra&&sentForm&&JSON.stringify(form)!==JSON.stringify(sentForm);
   const stamps=[['申請',ws.steps.length&&'受付','on'],['規定照合',ws.steps.includes('search')&&'照合','on'],['審査',ws.steps.includes('review_purchase')&&'審査','on'],['部門長',next?.[0],next?.[1]]];
   return <main className="app-b">
@@ -34,7 +35,8 @@ function App(){
         {stale&&<p className="b-stale" role="status">申請内容が審査時から変わっています。もう一度審査にかけてください。</p>}
         {ws.extra?<ExtraView ws={ws}/>:<p className="ws-empty">申請を審査にかけると、判定がここに出ます。</p>}
         {next&&!ws.isLoading&&<div className="b-next" data-own="B固有：次の操作"><p>{ws.answer.split('\n').at(-1)}</p>
-          {next[2]&&(done?<p className="b-done" role="status">{next[2].replace('出す','出しました').replace('する','しました')}（デモのため実際には送信していません）</p>
+          {branch==='approval_required'?ws.interrupt&&<button type="button" className="b-go" disabled={stale} onClick={()=>ws.resume({decision:'approved'})}>{next[2]}</button>
+            :next[2]&&(done?<p className="b-done" role="status">{next[2].replace('する','しました')}（デモのため実際には送信していません）</p>
             :<button type="button" className="b-go" disabled={stale} onClick={()=>setDone(true)}>{next[2]}</button>)}</div>}
       </section>
       <section className="b-rules"><h2>根拠にした社内規定</h2><SearchView ws={ws} empty="審査で照合した規定がここに出ます。"/></section>

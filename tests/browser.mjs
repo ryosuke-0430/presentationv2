@@ -100,11 +100,19 @@ try {
         assert.equal(await page.locator('.app-b .b-stamp.wait').filter({hasText:'承認待ち'}).count(),1);
         await page.getByRole('textbox',{name:'金額'}).fill('200000');
         await page.locator('.b-stale').waitFor();
-        assert(await page.getByRole('button',{name:'部門長に承認依頼を出す'}).isDisabled());
+        assert(await page.getByRole('button',{name:'部門長として承認する'}).isDisabled());
         await page.getByRole('button',{name:'15万'}).click();
         assert.equal(await page.locator('.b-stale').count(),0);
-        await page.getByRole('button',{name:'部門長に承認依頼を出す'}).click();
-        await page.locator('.b-done').waitFor();
+        await page.locator('.event').filter({hasText:'RUN_FINISHED（interrupt：再開待ち）'}).waitFor();
+        // Resume the paused MAF Workflow through the AG-UI resume array.
+        const resumed=page.waitForResponse(r=>r.url().endsWith('/api/chat')&&r.request().postDataJSON()?.resume?.length===1);
+        await page.getByRole('button',{name:'部門長として承認する'}).click();
+        assert.equal((await resumed).status(),200);
+        await page.locator('.app-b .b-stamp.on').filter({hasText:'承認'}).filter({hasText:'部門長'}).waitFor();
+        await page.locator('.b-next').filter({hasText:'部門長が承認しました'}).waitFor();
+        for(const marker of ['resume → ApprovalRequest','STEP_STARTED: approved'])await page.locator('.event').filter({hasText:marker}).first().waitFor();
+        assert.equal(await page.getByRole('button',{name:'部門長として承認する'}).count(),0);
+        await review.locator('#verdict').filter({hasText:answer}).waitFor();
       }
     }
     if (process.env.DEMO_SCREENSHOTS) {

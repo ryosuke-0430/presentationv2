@@ -37,6 +37,23 @@ async def run(apps, port, query, expected, ids, detail_text, branch=None):
             assert content['uri']==review['uri'] and content['mimeType']=='text/html;profile=mcp-app'
             assert 'id="verdict"' in content['text']
         assert expected in text, text
+        outcome = events[-1].get("outcome")
+        if branch=="approval_required":
+            # MAF request_info -> AG-UI interrupt; the next run answers it with the AG-UI resume array.
+            assert outcome["type"]=="interrupt" and len(outcome["interrupts"])==1, outcome
+            interrupt = outcome["interrupts"][0]
+            assert interrupt["reason"]=="ApprovalRequest" and interrupt["metadata"]["request"]["review"]["status"]=="required"
+            resume = {**body, "runId":str(uuid4()), "parentRunId":run_id, "resume":[{"interruptId":interrupt["id"],"status":"resolved","payload":{"decision":"approved"}}]}
+            r = await client.post("/api/chat",json=resume); r.raise_for_status()
+            resumed = [json.loads(line[5:]) for line in r.text.splitlines() if line.startswith("data:")]
+            assert resumed[0]["type"]=="RUN_STARTED" and resumed[-1]["type"]=="RUN_FINISHED" and not resumed[-1].get("outcome"), resumed
+            assert not any(e["type"]=="RUN_ERROR" for e in resumed), resumed
+            assert [e["stepName"] for e in resumed if e["type"]=="STEP_STARTED"]==["approved"], resumed
+            assert "部門長が承認しました" in "".join(e["delta"] for e in resumed if e["type"]=="TEXT_MESSAGE_CONTENT")
+            again = await client.post("/api/chat",json=resume)
+            assert again.status_code==409, again.text
+        else:
+            assert not outcome, outcome
         p = next(e["value"] for e in events if e.get("name")=="mcp")
         docs = unpack(p["result"])["documents"]
         assert [d["id"] for d in docs]==ids
