@@ -29,6 +29,6 @@ button:disabled{opacity:.4;cursor:default}
 .a-doc-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
 .a-doc-head h2{margin:0 auto 0 0;font-size:13px;font-weight:600;color:var(--mute)}
 .a-doc-head [role=status]{font-size:13px;color:var(--mute)}
-.a-doc textarea{min-height:260px;background:#fff;border-color:var(--line);font-size:15px;line-height:1.85;resize:vertical}
+.a-doc textarea{min-height:500px;background:#fff;border-color:var(--line);font-size:15px;line-height:1.85;resize:vertical}
 .a-side h2{font-size:13px;font-weight:600;color:var(--mute);margin:0 0 8px}
 @container (max-width:900px){.a-ask,.editor-layout{grid-template-columns:minmax(0,1fr)}.a-doc textarea{min-height:280px}}
