@@ -85,8 +85,18 @@ def main():
                     ready("http://127.0.0.1:8001/health")
                     ready("http://127.0.0.1:5173/")
                 execute(prefix+"a-alone",["node","tests/browser.mjs","--only-a",*mode])
-                execute(prefix+"create-b",[py,"scripts/demo.py","create-b"])
+                # Presentation stage 1: App B's screen wired to the shared search only.
+                execute(prefix+"create-b-search",[py,"scripts/demo.py","create-b-search"])
                 stack.callback(demo.reset)
+                execute(prefix+"compare-search",[py,"scripts/demo.py","compare"])
+                if not args.asgi:
+                    with ExitStack() as stage1:
+                        launch(stage1,prefix+"b-search","b")
+                        ready("http://127.0.0.1:8002/health")
+                        ready("http://127.0.0.1:5174/")
+                        execute(prefix+"browser-search",["node","tests/browser.mjs","--search-only"])
+                # Stage 2: add the new feature on top of stage 1.
+                execute(prefix+"create-b",[py,"scripts/demo.py","create-b"])
                 execute(prefix+"b-build",[npm,"run","build:b"])
                 if not args.asgi:
                     launch(stack,prefix+"b","b")

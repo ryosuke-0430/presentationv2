@@ -41,7 +41,26 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(18000);
   page.on('pageerror',err=>console.error('PAGE ERROR',err.message));
-  for(const [port,suffix,title,query,answer,id,detail] of [
+  const searchOnly = process.argv.includes('--search-only');
+  const counts=async()=>[await page.locator('.reuse-seg.shared b').innerText(),await page.locator('.reuse-seg.own b').innerText()];
+  if (searchOnly) {
+    await page.goto('http://127.0.0.1:5174');
+    await page.getByRole('button',{name:'審査にかける'}).click();
+    const frame=page.frameLocator('iframe[title="MCP検索結果"]');
+    const row=frame.locator('article').filter({hasText:'RULE-001'});
+    await row.getByRole('button',{name:'詳細を取得'}).click();
+    await row.getByText('100000円',{exact:false}).waitFor();
+    await frame.getByText('MCPで詳細取得完了').waitFor();
+    await page.getByText('判定機能はまだありません').waitFor();
+    assert.equal(await page.locator('iframe[title="MCP業務固有UI"]').count(),0);
+    assert.equal(await page.locator('.b-stamp.on').count(),2);
+    assert.equal(await page.locator('.b-next').count(),0);
+    await page.getByRole('button',{name:'共通部品を表示'}).click();
+    await page.locator('.reuse-node').filter({hasText:'DraftStep'}).waitFor();
+    assert.deepEqual(await counts(),['9','1']);
+    console.log(JSON.stringify({stage:'search-only',counts:await counts()}));
+  }
+  for(const [port,suffix,title,query,answer,id,detail] of searchOnly ? [] : [
     [5173,'','要件回答支援',null,'CASE-001','CASE-001','緊急用アカウント'],
     [5174,'','社内申請レビュー',null,'部門長承認が必要','RULE-001','100000円'],
     [5173,'/?agent=b','要件回答支援','9万円のPC購入申請','金額条件による部門長承認は不要','RULE-001','100000円']
@@ -62,6 +81,7 @@ try {
     const drawer=page.getByRole('complementary',{name:'共通部品の構成'});
     await drawer.locator('.reuse-node:not(.own)').filter({hasText:'SearchStep'}).waitFor();
     await drawer.locator('.reuse-node.own').filter({hasText:port===5174||suffix?'review_purchase':'回答書エディタ'}).first().waitFor();
+    if(port===5174) assert.deepEqual(await counts(),['8','5']);
     // Map and page are linked both ways.
     await drawer.locator('.reuse-node').filter({hasText:'検索結果UI'}).click();
     await page.locator('.mcp[data-reuse=search].reuse-flash').waitFor();

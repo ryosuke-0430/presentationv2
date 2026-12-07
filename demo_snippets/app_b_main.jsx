@@ -33,7 +33,7 @@ function App(){
       </form>
       <section className={'b-result'+(stale?' stale':'')}><h2>審査結果</h2>
         {stale&&<p className="b-stale" role="status">申請内容が審査時から変わっています。もう一度審査にかけてください。</p>}
-        {ws.extra?<ExtraView ws={ws}/>:<p className="ws-empty">申請を審査にかけると、判定がここに出ます。</p>}
+        {ws.extra?<ExtraView ws={ws}/>:<p className="ws-empty">{ws.steps.includes('draft')?'判定機能はまだありません。ここに追加します。':'申請を審査にかけると、判定がここに出ます。'}</p>}
         {next&&!ws.isLoading&&<div className="b-next" data-own="B固有：次の操作"><p>{ws.answer.split('\n').at(-1)}</p>
           {branch==='approval_required'?ws.interrupt&&<button type="button" className="b-go" disabled={stale} onClick={()=>ws.resume({decision:'approved'})}>{next[2]}</button>
             :next[2]&&(done?<p className="b-done" role="status">{next[2].replace('する','しました')}（デモのため実際には送信していません）</p>
