@@ -1,0 +1,975 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>冒頭案：AIアプリケーション開発の共通化・標準化</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&amp;family=Noto+Sans+JP:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<style>
+    :root {
+      /* 主色: W3C青系で統一 */
+      --gh-blue: #005a9c;
+      /* SVG・図表の例外用カラー(GitHubカラー6色) */
+      --gh-green: #1a7f37;
+      --gh-yellow: #9a6700;
+      --gh-red: #cf222e;
+      --gh-purple: #8250df;
+      --gh-orange: #bc4c00;
+      /* 本文・ボーダー */
+      --gh-fg: #1a1a1a;
+      --gh-muted: #6a737d;
+      --gh-border: #d7d8db;
+      /* 表のセル枠線(本文ボーダーより濃く、列の区切りを見やすくする) */
+      --gh-table-border: #aeb4bb;
+      --gh-canvas: #ffffff;
+      --gh-subtle: #f6f8fa;
+      /* 背景ボックス(bg-box)の共通色 */
+      --gh-bg-subtle: #ddf4ff;
+      --box-border: #b6e3ff;
+      --shadow: 0 16px 36px rgba(40, 44, 52, 0.12);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      color: var(--gh-fg);
+      background: var(--gh-canvas);
+      font-family: "Noto Sans JP", -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+      line-height: 1.85;
+      letter-spacing: 0.01em;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body.toc-open {
+      overflow: hidden;
+    }
+
+    a {
+      color: var(--gh-blue);
+      text-decoration: none;
+    }
+
+    a:hover,
+    a:focus {
+      text-decoration: underline;
+    }
+
+    /* 本文中の出典マーカー [1]。クリックすると参考文献欄へスクロールするのではなく、
+       出典URLへ直接(別タブで)飛ぶ。番号は参考文献欄(.sources-section)の項番と対応させる。 */
+    .cite-ref {
+      font-size: 0.72em;       /* 本文より小さく、肩付き番号として目立たせる */
+      font-weight: 700;        /* 番号を判読しやすくする */
+      vertical-align: super;   /* 上付き(肩付き)表示にする */
+      line-height: 0;          /* 上付きにしても行高が広がらないようにする */
+      white-space: nowrap;     /* [1] が "[" と "1]" に分かれて折り返さないようにする */
+      color: var(--gh-blue);   /* 本文リンクと同じ主色 */
+      text-decoration: none;
+      padding: 0 0.1em;        /* 直前の文字と最小限の間隔をあける */
+    }
+
+    .cite-ref:hover,
+    .cite-ref:focus {
+      text-decoration: underline;
+    }
+
+    code,
+    pre,
+    kbd,
+    samp {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", Menlo, monospace;
+    }
+
+    code:not(pre code) {
+      padding: 0.12rem 0.36rem;
+      border-radius: 6px;
+      background: rgba(175, 184, 193, 0.2);
+      font-size: 0.92em;
+    }
+
+    pre[class*="language-"],
+    pre {
+      border: 1px solid #2a3140;
+      border-radius: 12px;
+      overflow: auto;
+      background: #1e2530;
+      box-shadow: 0 4px 18px rgba(20, 25, 35, 0.18);
+    }
+
+    /* Mermaid用のpreはダーク背景を解除して図として表示する */
+    pre.mermaid {
+      background: transparent;
+      border: none;
+      box-shadow: none;
+      border-radius: 0;
+      padding: 0;
+      margin: 0 auto;
+      text-align: center;
+      overflow: visible;
+      color: var(--gh-fg);
+    }
+
+    /* レンダリング前のソースが点滅表示されないように一旦隠す */
+    pre.mermaid:not([data-processed="true"]) {
+      visibility: hidden;
+      height: 0;
+    }
+
+    figure.diagram pre.mermaid {
+      max-width: 100%;
+      overflow-x: auto;       /* 図がコンテナより広いとき横スクロール */
+      overflow-y: hidden;
+      text-align: center;     /* 狭い図は中央寄せ、広い図は左寄せで全体をスクロール表示 */
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Mermaidは useMaxWidth:false で自然サイズ(px等倍)レンダリングする。
+       図の広さに関係なく文字サイズが一定になる(広い図=縮小・狭い図=拡大、を防ぐ)。
+       万一 width:100% が残っても引き伸ばさないよう、JS(fitMermaidNatural)で実寸に固定する。 */
+    figure.diagram pre.mermaid svg {
+      display: inline-block;
+      max-width: none;   /* 幅はJS(fitMermaidNatural)が制御。CSSで上限を付けない */
+      height: auto;
+    }
+
+    pre[class*="language-"] code,
+    pre code {
+      font-size: 0.92rem;
+      line-height: 1.65;
+      color: #e6edf3;
+      text-shadow: none;
+      background: transparent;
+    }
+
+    /* Prism-tomorrow の配色を添付に合わせて微調整 */
+    .token.comment,
+    .token.prolog,
+    .token.doctype,
+    .token.cdata {
+      color: #7fb4a3;
+      font-style: italic;
+    }
+
+    .token.punctuation {
+      color: #c5cdd9;
+    }
+
+    .token.property,
+    .token.tag,
+    .token.constant,
+    .token.symbol,
+    .token.deleted {
+      color: #f07178;
+    }
+
+    .token.boolean,
+    .token.number {
+      color: #f78c6c;
+    }
+
+    .token.selector,
+    .token.attr-name,
+    .token.string,
+    .token.char,
+    .token.builtin,
+    .token.inserted {
+      color: #c3e88d;
+    }
+
+    .token.operator,
+    .token.entity,
+    .token.url,
+    .language-css .token.string,
+    .style .token.string,
+    .token.variable {
+      color: #89ddff;
+      background: transparent;
+    }
+
+    .token.atrule,
+    .token.attr-value,
+    .token.function,
+    .token.class-name {
+      color: #82aaff;
+    }
+
+    .token.keyword {
+      color: #c792ea;
+    }
+
+    .token.regex,
+    .token.important {
+      color: #ffcb6b;
+    }
+
+    /* コードブロックラッパー */
+    .code-wrap {
+      position: relative;
+      margin: 1rem 0 1.5rem;
+    }
+
+    .code-wrap > pre {
+      margin: 0;
+      padding-top: 2.6rem;
+    }
+
+    /* 言語バッジ(右上、コピーボタンの左) */
+    .code-lang {
+      position: absolute;
+      top: 10px;
+      right: 50px;
+      padding: 3px 10px;
+      font-size: 0.72rem;
+      font-family: "JetBrains Mono", ui-monospace, monospace;
+      color: #c5cdd9;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.15);
+      border-radius: 6px;
+      pointer-events: none;
+      z-index: 1;
+      user-select: none;
+    }
+
+    /* コピーボタン(SVGアイコンのみ) */
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      width: 34px;
+      height: 30px;
+      padding: 0;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #c5cdd9;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+      z-index: 2;
+    }
+
+    .copy-btn:hover {
+      background: rgba(255, 255, 255, 0.14);
+      color: #ffffff;
+    }
+
+    .copy-btn:focus-visible {
+      outline: 2px solid #82aaff;
+      outline-offset: 1px;
+    }
+
+    .copy-btn.copied {
+      color: #ffffff;
+      background: var(--gh-green);
+      border-color: var(--gh-green);
+    }
+
+    .copy-btn svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      fill: none;
+    }
+
+    /* SVG図のスタイル */
+    figure.diagram {
+      margin: 1rem 0 1.5rem;
+      padding: 1rem;
+      border: 1px solid var(--gh-border);
+      border-radius: 12px;
+      background: #fafbfc;
+      text-align: center;
+      /* 図が枠より広いときは縮小せず横スクロールで全体を見せる */
+      overflow-x: auto;
+    }
+
+    figure.diagram svg {
+      max-width: none;
+      height: auto;
+    }
+
+    /* Draw.ioライブ埋め込み(.mxgraph)の中央寄せ。
+       ビューアJSが .mxgraph 自体へインラインで実寸の width(px) を付与するため、
+       text-align:center では中央に来ない(幅指定のあるブロックは margin auto で中央寄せする)。 */
+    figure.diagram .mxgraph {
+      margin-left: auto;
+      margin-right: auto;
+      max-width: 100%;
+      border: 0;
+    }
+
+    figure.diagram figcaption {
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--gh-muted);
+    }
+
+
+    /* 画像ブロック(ブラウザ内編集で挿入。img の width はインラインstyleで保持される) */
+    figure.image-block {
+      margin: 1rem auto 1.5rem;
+      width: min(100%, 760px);
+      max-width: 100%;
+      padding: 1rem;
+      border: 1px solid var(--gh-border);
+      border-radius: 12px;
+      background: var(--gh-subtle);
+      text-align: center;
+    }
+
+    figure.image-block img {
+      display: block;
+      margin: 0 auto;
+      max-width: 100%;
+      height: auto;
+    }
+
+    figure.image-block figcaption {
+      margin-top: 0.5rem;
+      font-size: 0.85rem;
+      color: var(--gh-muted);
+      text-align: center;
+    }
+
+    /* 表は .table-scroll でラップして横スクロール可能にする(末尾の常駐スクリプトが自動付与)。
+       各列の幅は末尾の __fitTableColumns が中身の文字数から自動設定する(短い列は1行・長文列は約5行)。
+       列幅の合計がページ幅を超えると、このラッパーが横スクロールになる。 */
+    .table-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 1rem 0 1.5rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1rem 0 1.5rem;
+    }
+
+    .table-scroll > table {
+      width: auto;       /* 各セルの min-width(JSが付与)に従って伸縮。狭ければ min-width:100% で全幅 */
+      min-width: 100%;
+      max-width: none;
+      margin: 0;
+    }
+
+    th,
+    td {
+      border: 1px solid var(--gh-table-border);
+      padding: 0.75rem;
+      vertical-align: top;
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    th {
+      background: var(--gh-blue);
+      color: #fff;
+      font-weight: 700;
+      /* 青背景上でも列の区切りが見えるよう白系の枠線にする */
+      border-color: rgba(255, 255, 255, 0.55);
+    }
+
+    caption {
+      caption-side: top;
+      text-align: left;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .page {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 0 20px 64px;
+    }
+
+    .site-header {
+      background: var(--gh-subtle);
+      border-bottom: 1px solid var(--gh-border);
+      margin-bottom: 32px;
+    }
+
+    .header-inner {
+      max-width: 860px;
+      margin: 0 auto;
+      padding: 48px 20px 40px;
+    }
+
+    .site-header h1 {
+      margin: 0 0 12px;
+      font-size: 2rem;
+      line-height: 1.35;
+      letter-spacing: -0.02em;
+    }
+
+    .subtitle {
+      margin: 0;
+      color: var(--gh-muted);
+      font-size: 1.05rem;
+      font-weight: 500;
+    }
+
+    .doc-meta {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 16px;
+      margin: 24px 0 0;
+      padding: 16px;
+      border: 1px solid var(--gh-border);
+      border-radius: 12px;
+      background: #fff;
+      font-size: 0.94rem;
+    }
+
+    .doc-meta dt {
+      color: var(--gh-muted);
+      font-weight: 700;
+    }
+
+    .doc-meta dd {
+      margin: 0;
+    }
+
+    .toc-toggle {
+      position: fixed;
+      top: 16px;
+      left: 16px;
+      z-index: 1002;
+      width: 44px;
+      height: 44px;
+      border: 1px solid var(--gh-border);
+      border-radius: 999px;
+      color: var(--gh-fg);
+      background: #fff;
+      box-shadow: 0 6px 18px rgba(31, 35, 40, 0.12);
+      font-size: 1.35rem;
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .toc-toggle:hover,
+    .toc-toggle:focus {
+      border-color: var(--gh-blue);
+      outline: 3px solid rgba(0, 90, 156, 0.18);
+    }
+
+    .toc-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(31, 35, 40, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .toc-panel {
+      position: fixed;
+      inset: 0 auto 0 0;
+      z-index: 1001;
+      width: min(360px, 88vw);
+      padding: 76px 20px 28px;
+      background: #fff;
+      border-right: 1px solid var(--gh-border);
+      box-shadow: var(--shadow);
+      transform: translateX(-105%);
+      transition: transform 0.22s ease;
+      overflow-y: auto;
+    }
+
+    body.toc-open .toc-overlay {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    body.toc-open .toc-panel {
+      transform: translateX(0);
+    }
+
+    .toc-title {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      color: var(--gh-muted);
+      font-weight: 700;
+    }
+
+    .toc-help {
+      margin: 0 0 18px;
+      padding: 10px 12px;
+      border: 1px solid var(--gh-border);
+      border-radius: 10px;
+      background: var(--gh-subtle);
+      font-size: 0.88rem;
+      color: var(--gh-muted);
+    }
+
+    .toc-panel ol {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .toc-panel li {
+      margin: 0.28rem 0;
+    }
+
+    .toc-panel a {
+      display: block;
+      padding: 0.5rem 0.65rem;
+      border-radius: 8px;
+      color: var(--gh-fg);
+      font-size: 0.95rem;
+    }
+
+    .toc-panel a:hover,
+    .toc-panel a:focus {
+      background: var(--gh-subtle);
+      text-decoration: none;
+      color: var(--gh-blue);
+    }
+
+    .part-divider {
+      margin: 48px 0 22px;
+      padding: 18px 0 10px;
+      border-top: 4px solid var(--gh-blue);
+    }
+
+    .part-divider h2 {
+      margin: 0;
+      font-size: 1.35rem;
+      line-height: 1.45;
+    }
+
+    section {
+      margin: 0 0 34px;
+    }
+
+    h3 {
+      margin: 0 0 14px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #ddd;
+      font-size: 1.16rem;
+      line-height: 1.45;
+    }
+
+    h4 {
+      margin: 1.6rem 0 0.6rem;
+      font-size: 1.03rem;
+      color: #1f2328;
+    }
+
+    p {
+      margin: 0 0 1rem;
+    }
+
+    ul,
+    ol {
+      padding-left: 1.45rem;
+      margin: 0.6rem 0 1rem;
+    }
+
+    li {
+      margin: 0.35rem 0;
+    }
+
+    .lead {
+      font-size: 1.06rem;
+      font-weight: 500;
+    }
+
+    /* 背景ボックス: ラベルと本文を持つ共通の青系ボックス */
+    .bg-box {
+      margin: 1rem 0 1.25rem;
+      padding: 14px 16px;
+      border-radius: 6px;
+      background: var(--gh-bg-subtle);
+      border: 1px solid var(--box-border);
+    }
+
+    .box-title {
+      display: block;
+      margin-bottom: 0.4rem;
+      font-weight: 700;
+      font-size: 0.78rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--gh-blue);
+    }
+
+    /* details(折りたたみ補足): 薄グレー背景とマーカーでbg-boxと区別 */
+    details {
+      margin: 1rem 0 1.25rem;
+      background: var(--gh-subtle);
+      border: 1px solid var(--gh-border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+
+    summary {
+      cursor: pointer;
+      padding: 12px 16px;
+      background: var(--gh-subtle);
+      font-weight: 600;
+      font-size: 0.92rem;
+      color: var(--gh-fg);
+      list-style: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      /* タイトル文字も選択できるようにする(本文 .details-body は元々選択可能) */
+      user-select: text;
+    }
+
+    summary::before {
+      content: '\25B6';
+      display: inline-block;
+      font-size: 0.55rem;
+      color: var(--gh-muted);
+      transition: transform 0.15s ease;
+      flex-shrink: 0;
+    }
+
+    details[open] summary::before { transform: rotate(90deg); }
+    summary::-webkit-details-marker { display: none; }
+
+    details[open] summary {
+      border-bottom: 1px solid var(--gh-border);
+    }
+
+    .details-body {
+      padding: 14px 16px;
+      background: #ffffff;
+    }
+
+    .kbd {
+      display: inline-block;
+      min-width: 1.7em;
+      padding: 0.08rem 0.38rem;
+      border: 1px solid var(--gh-border);
+      border-bottom-width: 2px;
+      border-radius: 6px;
+      background: #fff;
+      font-family: "JetBrains Mono", monospace;
+      font-size: 0.84em;
+      text-align: center;
+    }
+
+    .badge {
+      display: inline-block;
+      margin: 0 0.35rem 0.35rem 0;
+      padding: 0.12rem 0.5rem;
+      border-radius: 999px;
+      border: 1px solid var(--gh-border);
+      background: var(--gh-subtle);
+      color: var(--gh-muted);
+      font-size: 0.82rem;
+      font-weight: 700;
+    }
+
+    /* バッジは形式分類タグ。SVG・図表と同じく分類色(GitHubカラー)で識別する */
+    /* 薄背景は薄グレー(--gh-subtle)で統一し、文字色とボーダーで分類を表現する */
+    .badge.blue { background: var(--gh-subtle); color: var(--gh-blue); border-color: var(--gh-blue); }
+    .badge.green { background: var(--gh-subtle); color: var(--gh-green); border-color: var(--gh-green); }
+    .badge.yellow { background: var(--gh-subtle); color: var(--gh-yellow); border-color: var(--gh-yellow); }
+    .badge.red { background: var(--gh-subtle); color: var(--gh-red); border-color: var(--gh-red); }
+    .badge.purple { background: var(--gh-subtle); color: var(--gh-purple); border-color: var(--gh-purple); }
+    .badge.orange { background: var(--gh-subtle); color: var(--gh-orange); border-color: var(--gh-orange); }
+
+    /* 秘密区分マーキング。秘/極秘の2種類でどちらも赤(区分表示の慣例。青系統一ルールの例外)。
+       ヘッダーは右上(右寄せ)、フッターは左下(左寄せ)。文字サイズは小見出し(h3)と同じ。
+       本文要素なので本体CSSに置く(エクスポート後も残る)。 */
+    .confidential {
+      width: fit-content;
+      max-width: 100%;
+      margin: 0 0 16px auto;      /* ヘッダー: 右寄せ(右上) */
+      padding: 3px 14px;
+      border: 1.5px solid var(--gh-red);
+      border-radius: 6px;
+      color: var(--gh-red);
+      font-weight: 800;
+      font-size: 1.16rem;         /* 小見出し(h3)と同じサイズ */
+      letter-spacing: 0.04em;
+    }
+
+    .confidential.is-footer {
+      margin: 24px auto 6px 0;    /* フッター: 左寄せ(左下) */
+    }
+
+    .checklist {
+      padding-left: 0;
+      list-style: none;
+    }
+
+    .checklist li {
+      position: relative;
+      padding-left: 1.6rem;
+    }
+
+    .checklist li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: 0.62rem;
+      width: 0.75rem;
+      height: 0.75rem;
+      border: 2px solid var(--gh-blue);
+      border-radius: 3px;
+      background: #fff;
+      cursor: pointer; /* 閲覧モードでもクリックでチェックできることのヒント */
+    }
+
+    /* チェック済みの見た目(塗り+レ点)。ブラウザ内編集で付与される .checked クラスの表示。 */
+    /* 編集UI(#edit-mode-style)とは別に本体側へ置くことで、保存(エクスポート)後もチェック表示が残る */
+    .checklist li.checked::before {
+      background: var(--gh-blue);
+    }
+
+    .checklist li.checked::after {
+      content: "";
+      position: absolute;
+      left: 0.2rem;
+      top: 0.7rem;
+      width: 0.34rem;
+      height: 0.16rem;
+      border: solid #fff;
+      border-width: 0 0 2px 2px;
+      transform: rotate(-45deg);
+    }
+
+    .flow {
+      counter-reset: flow;
+      list-style: none;
+      padding-left: 0;
+    }
+
+    .flow li {
+      counter-increment: flow;
+      position: relative;
+      margin: 0 0 0.85rem;
+      padding: 14px 14px 14px 58px;
+      border: 1px solid var(--gh-border);
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    .flow li::before {
+      content: counter(flow);
+      position: absolute;
+      left: 16px;
+      top: 14px;
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: var(--gh-blue);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-family: "JetBrains Mono", monospace;
+    }
+
+    /* 引用(blockquote)。本文要素なのでエクスポート後も効くよう本体CSSに置く */
+    blockquote.quote {
+      margin: 1rem 0 1.25rem;
+      padding: 4px 0 4px 18px;
+      border-left: 4px solid var(--gh-border);
+      color: var(--gh-muted);
+      font-style: normal;
+    }
+
+    blockquote.quote p {
+      margin: 0.3rem 0;
+    }
+
+    /* 区切り線(hr)。本文要素なので本体CSSに置く */
+    hr.divider {
+      border: 0;
+      border-top: 1px solid var(--gh-border);
+      margin: 2.2rem auto;
+      width: 100%;
+      height: 0;
+    }
+
+    .sources-section {
+      margin-top: 52px;
+      padding: 24px 20px 20px;
+      border-top: 4px solid var(--gh-blue);
+      background: var(--gh-subtle);
+      border-radius: 0 0 12px 12px;
+    }
+
+    .sources-section ol {
+      list-style: none;
+      padding-left: 0;
+      margin: 0;
+    }
+
+    .sources-section .source-marker {
+      display: inline-block;
+      min-width: 2.2rem;
+      font-weight: 700;
+      color: var(--gh-fg);
+    }
+
+    .sources-section .source-body {
+      display: inline;
+    }
+
+    .source-item {
+      padding-left: 1.4rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .footer-note {
+      margin-top: 32px;
+      padding: 18px 12px 0;
+      border-top: 1px solid var(--gh-border);
+      text-align: center;
+      color: #888;
+      font-size: 0.92rem;
+    }
+
+    .small {
+      color: var(--gh-muted);
+      font-size: 0.92rem;
+    }
+
+    .nowrap {
+      white-space: nowrap;
+    }
+
+    .matrix td:first-child,
+    .matrix th:first-child {
+      width: 22%;
+    }
+
+    .source-ref {
+      font-weight: 700;
+      font-size: 0.85rem;
+    }
+
+    @media (max-width: 720px) {
+      .doc-meta {
+        grid-template-columns: 1fr;
+      }
+
+      .site-header h1 {
+        font-size: 1.65rem;
+      }
+
+      .header-inner {
+        padding-top: 72px;
+      }
+
+      th,
+      td {
+        padding: 0.62rem;
+      }
+    }
+
+    @media print {
+      .toc-toggle,
+      .toc-panel,
+      .toc-overlay {
+        display: none !important;
+      }
+
+      .site-header {
+        margin-bottom: 18px;
+      }
+
+      .page,
+      .header-inner {
+        max-width: 100%;
+      }
+
+      a {
+        color: inherit;
+        text-decoration: underline;
+      }
+
+      details {
+        break-inside: avoid;
+      }
+    }
+  
+.journey{display:flex;align-items:center;gap:12px;margin:1.2rem 0;flex-wrap:wrap}.journey>div{flex:1;min-width:120px;background:#f6f8fa;border:1px solid #d7d8db;border-radius:8px;padding:14px;text-align:center;font-weight:700;color:#005a9c}.journey small,.arch small{display:block;font-weight:400;color:#6a737d}.journey>b{color:#005a9c}.arch{max-width:620px;margin:auto}.arch-node,.arch-side{border:1px solid #b6e3ff;background:#fff;border-radius:8px;padding:12px;font-weight:700;color:#005a9c}.arch-protocol{color:#1a7f37;background:#dafbe1;border-radius:6px;padding:8px;margin:8px 0;font-weight:700}.arch-arrow{color:#005a9c}.arch-side{margin-top:12px;color:#8250df;border-color:#8250df;font-weight:500;text-align:left}
+.new-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(155px,1fr));gap:12px;margin:12px 0}.new-card{border:1px solid #d7d8db;border-radius:8px;padding:14px;background:white;text-align:center}.new-card p{margin:6px 0 0;font-size:.91rem}.new-card.before{border-top:3px solid #cf222e}.new-card.after{border-top:3px solid #1a7f37}.new-chip{background:#f6f8fa;border:1px solid #d7d8db;border-radius:4px;padding:5px;margin-top:6px;font-size:.9rem}.business{background:#ddf4ff!important;border-color:#005a9c!important}.new-flow{display:flex;align-items:center;gap:10px;justify-content:center}.new-flow .new-card{flex:1}.new-arrow,.new-down{color:#005a9c;font-weight:bold;font-size:1.4rem}.new-compare .new-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.new-compare figcaption{font-weight:600;color:#005a9c}@media(max-width:560px){.new-flow{flex-direction:column}.new-flow .new-card{width:100%}.new-arrow{transform:rotate(90deg)}.new-compare .new-grid{grid-template-columns:1fr}}
+table.tech-profile{margin:.6em 0 1.2em}table.tech-profile th{white-space:nowrap;width:9em;text-align:left;vertical-align:top}table.tech-profile td ul{margin:0;padding-left:1.2em}table.tech-profile td li{margin:.1em 0}
+</style>
+<style id="demo-v03-style">
+#new-sec-14 .demo-two,#new-sec-14 .demo-three{display:grid;gap:14px;margin:14px 0;align-items:start}#new-sec-14 .demo-two{grid-template-columns:repeat(2,minmax(0,1fr))}#new-sec-14 .demo-three{grid-template-columns:repeat(3,minmax(0,1fr))}#new-sec-14 .demo-app{background:#fff;border:1px solid #d0d7de;border-radius:10px;padding:16px;min-width:0}#new-sec-14 .demo-a{border-top:4px solid #005a9c}#new-sec-14 .demo-b{border-top:4px solid #176747}#new-sec-14 .demo-eyebrow,#new-sec-14 .demo-kicker{color:#005a9c;font-size:.83em;font-weight:700;letter-spacing:.035em}#new-sec-14 .demo-app h4{font-size:1.25em;margin:5px 0 8px}#new-sec-14 .demo-new,#new-sec-14 .demo-reuse,#new-sec-14 .demo-purple,#new-sec-14 .demo-unit,#new-sec-14 .demo-strip{border:1px solid #cbd5e1;border-radius:6px;padding:11px;min-width:0;overflow-wrap:anywhere}#new-sec-14 .demo-new{background:#edf4fb;border-color:#9abfdf}#new-sec-14 .demo-reuse,#new-sec-14 .demo-strip{background:#eaf5ee;border-color:#a6cdb0}#new-sec-14 .demo-purple{background:#f4effb;border-color:#c4afea}#new-sec-14 .demo-unit{background:#f6f8fa}#new-sec-14 .demo-strip{margin-top:10px;text-align:center}#new-sec-14 .demo-layout{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}#new-sec-14 .demo-link{text-align:center;color:#176747;font-weight:700;padding:9px}#new-sec-14 .demo-flow{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:14px 0}#new-sec-14 .demo-flow>div{flex:1;min-width:135px;text-align:center}#new-sec-14 .demo-note{font-size:.86em;color:#57606a;margin:8px 0}#new-sec-14 .demo-step{border-left:3px solid #005a9c;background:#f6f8fa;padding:14px 18px}#new-sec-14 .demo-status{font-weight:700;padding:10px;border-radius:6px;margin:8px 0}#new-sec-14 .demo-status.warn{color:#955000;background:#fff2dd}#new-sec-14 .demo-status.ok{color:#176747;background:#e2f3e9}#new-sec-14 .demo-metrics{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}#new-sec-14 .demo-metrics>div{border:1px solid #d0d7de;border-radius:6px;padding:8px}#new-sec-14 .demo-metrics strong,#new-sec-14 .demo-metrics small{display:block}#new-sec-14 .demo-stats>div{border:1px solid #cbd5e1;border-radius:8px;background:#f6f8fa;padding:14px;text-align:center}#new-sec-14 .demo-stats strong{font-size:2.15em;color:#005a9c;display:block;line-height:1.3}#new-sec-14 .demo-stats .demo-zero{color:#176747}#new-sec-14 .demo-stats small,#new-sec-14 .demo-stats span{display:block;color:#57606a}#new-sec-14 .demo-shots figure{margin:0;min-width:0}#new-sec-14 .demo-shots img{display:block;max-width:100%;height:auto;border:1px solid #d0d7de;border-radius:6px}#new-sec-14 .num{text-align:right;font-variant-numeric:tabular-nums}#new-sec-14 .demo-architecture .demo-reuse,#new-sec-14 .demo-architecture .demo-new{margin:6px 0}#new-sec-14 .demo-three strong{overflow-wrap:anywhere}@media(max-width:720px){#new-sec-14 .demo-two,#new-sec-14 .demo-three{grid-template-columns:1fr}#new-sec-14 .demo-layout{grid-template-columns:1fr 1fr}}@media print{#new-sec-14 .demo-app,#new-sec-14 .demo-stats{break-inside:avoid}}
+</style>
+<style id="demo-v04">
+#new-sec-14 .demo-reuse,#new-sec-14 .demo-strip{background:#eef0f6;border:1.5px dashed #9aa1b5;color:#2b2f3a}
+#new-sec-14 .demo-new{background:#e8f0fe;border:1px solid #2563eb;color:#1e3a8a}
+#new-sec-14 .demo-bown{background:#f6dfe1;border:1px solid #a8323e;color:#5a1a22;border-radius:6px;padding:11px;min-width:0;overflow-wrap:anywhere;margin:6px 0}
+#new-sec-14 .demo-a{border-top-color:#2563eb}#new-sec-14 .demo-b{border-top-color:#a8323e}
+#new-sec-14 .demo-shots figure,#new-sec-14 .demo-shot-wide{margin:12px 0}
+#new-sec-14 .demo-shots img,#new-sec-14 .demo-shot-wide img{display:block;width:100%;height:auto;border:1px solid #d0d7de;border-radius:8px}
+#new-sec-14 .demo-shots figcaption,#new-sec-14 .demo-shot-wide figcaption{font-size:.86em;color:#57606a;margin-top:6px}
+</style>
+</head><body>
+<header class="site-header"><div class="header-inner">
+<p class="confidential">秘(関係者限り)</p>
+<h1>AIアプリケーション開発の共通化・標準化</h1>
+</div></header>
+<main class="page">
+<svg aria-hidden="true" data-cid="root~0" focusable="false" height="0" id="dg-defs" style="position:absolute;width:0;height:0;overflow:hidden" width="0">
+<defs>
+<marker id="ar-blue" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M 0 0 L 10 5 L 0 10 z" fill="#005a9c"></path></marker>
+<marker id="ar-green" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M 0 0 L 10 5 L 0 10 z" fill="#1a7f37"></path></marker>
+<marker id="ar-purple" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M 0 0 L 10 5 L 0 10 z" fill="#8250df"></path></marker>
+<marker id="ar-orange" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M 0 0 L 10 5 L 0 10 z" fill="#bc4c00"></path></marker>
+<marker id="ar-red" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M 0 0 L 10 5 L 0 10 z" fill="#cf222e"></path></marker>
+<marker id="ar-gray" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M 0 0 L 10 5 L 0 10 z" fill="#6a737d"></path></marker>
+<!-- 旧テンプレート互換(ar2 を参照している既存図のつぶれ防止) -->
+<marker id="ar2" markerheight="7" markerwidth="7" orient="auto-start-reverse" refx="9" refy="5" viewbox="0 0 10 10"><path d="M 0 0 L 10 5 L 0 10 z" fill="#005a9c"></path></marker>
+</defs>
+</svg>
+<div class="part-divider"><h2>1. 背景：今後のAIアプリ開発</h2></div>
+<section id="new-sec-1"><p class="lead">今後、部署ごとの業務課題を解決するAIアプリを開発し、有用なものを汎用化して本番公開する流れが増えていくと考えられる。</p><figure class="diagram"><div class="new-flow"><div class="new-card"><strong>部署特化</strong><p>個別業務の課題を解決</p></div><span class="new-arrow">→</span><div class="new-card"><strong>汎用化</strong><p>他部署への展開</p></div><span class="new-arrow">→</span><div class="new-card"><strong>本番公開</strong><p>品質・運用を整えて広く利用</p></div></div></figure><p>同時に、新しい業務課題に対応するアプリも継続的に開発していく必要がある。そこで、既存の開発資産を活用できる仕組みが重要になる。</p></section>
+<div class="part-divider"><h2>2. 課題と提案：同じ機能を、何度も作らない</h2></div>
+<section>
+<p class="lead">業務は違っても、AIアプリに必要な機能は似ている。毎回作ると、テストと保守の対象も増える。</p>
+<figure class="diagram"><svg role="img" aria-label="アプリごとの重複開発と、共通部品を使う形の比較" viewBox="0 0 800 510" width="800" style="max-width:100%;height:auto"><text x="20" y="22" font-size="15" font-weight="700" fill="#1a1a1a">今：アプリごとに、同じ機能を作る</text><text x="150" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#344054">要件回答支援</text><rect x="40" y="58" width="220" height="30" rx="6" fill="#e8f1f8" stroke="#005a9c"/><text x="150.0" y="77.32" text-anchor="middle" font-size="12" fill="#005a9c" font-weight="700">業務固有の機能</text><rect x="40" y="93" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="150.0" y="109.82" text-anchor="middle" font-size="12" fill="#57606a">チャットUI</text><rect x="40" y="122" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="150.0" y="138.82" text-anchor="middle" font-size="12" fill="#57606a">検索</text><rect x="40" y="151" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="150.0" y="167.82" text-anchor="middle" font-size="12" fill="#57606a">Workflow</text><rect x="40" y="180" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="150.0" y="196.82" text-anchor="middle" font-size="12" fill="#57606a">ツール連携</text><rect x="40" y="209" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="150.0" y="225.82" text-anchor="middle" font-size="12" fill="#57606a">通信・状態管理</text><text x="400" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#344054">社内申請レビュー</text><rect x="290" y="58" width="220" height="30" rx="6" fill="#e8f1f8" stroke="#005a9c"/><text x="400.0" y="77.32" text-anchor="middle" font-size="12" fill="#005a9c" font-weight="700">業務固有の機能</text><rect x="290" y="93" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="400.0" y="109.82" text-anchor="middle" font-size="12" fill="#57606a">チャットUI</text><rect x="290" y="122" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="400.0" y="138.82" text-anchor="middle" font-size="12" fill="#57606a">検索</text><rect x="290" y="151" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="400.0" y="167.82" text-anchor="middle" font-size="12" fill="#57606a">Workflow</text><rect x="290" y="180" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="400.0" y="196.82" text-anchor="middle" font-size="12" fill="#57606a">ツール連携</text><rect x="290" y="209" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="400.0" y="225.82" text-anchor="middle" font-size="12" fill="#57606a">通信・状態管理</text><text x="650" y="48" text-anchor="middle" font-size="13" font-weight="700" fill="#344054">問い合わせ対応</text><rect x="540" y="58" width="220" height="30" rx="6" fill="#e8f1f8" stroke="#005a9c"/><text x="650.0" y="77.32" text-anchor="middle" font-size="12" fill="#005a9c" font-weight="700">業務固有の機能</text><rect x="540" y="93" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="650.0" y="109.82" text-anchor="middle" font-size="12" fill="#57606a">チャットUI</text><rect x="540" y="122" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="650.0" y="138.82" text-anchor="middle" font-size="12" fill="#57606a">検索</text><rect x="540" y="151" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="650.0" y="167.82" text-anchor="middle" font-size="12" fill="#57606a">Workflow</text><rect x="540" y="180" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="650.0" y="196.82" text-anchor="middle" font-size="12" fill="#57606a">ツール連携</text><rect x="540" y="209" width="220" height="25" rx="6" fill="#f6f8fa" stroke="#aeb4bb"/><text x="650.0" y="225.82" text-anchor="middle" font-size="12" fill="#57606a">通信・状態管理</text><path d="M400 247 V277" stroke="#005a9c" stroke-width="3" fill="none" marker-end="url(#ar-blue)"/><text x="20" y="298" font-size="15" font-weight="700" fill="#1a1a1a">これから：固有の機能だけ作り、ほかは部品を使う</text><text x="150" y="324" text-anchor="middle" font-size="13" font-weight="700" fill="#344054">要件回答支援</text><rect x="40" y="334" width="220" height="30" rx="6" fill="#e8f1f8" stroke="#005a9c"/><text x="150.0" y="353.32" text-anchor="middle" font-size="12" fill="#005a9c" font-weight="700">業務固有の機能</text><path d="M150 364 V386" stroke="#1a7f37" stroke-width="2"/><text x="400" y="324" text-anchor="middle" font-size="13" font-weight="700" fill="#344054">社内申請レビュー</text><rect x="290" y="334" width="220" height="30" rx="6" fill="#e8f1f8" stroke="#005a9c"/><text x="400.0" y="353.32" text-anchor="middle" font-size="12" fill="#005a9c" font-weight="700">業務固有の機能</text><path d="M400 364 V386" stroke="#1a7f37" stroke-width="2"/><text x="650" y="324" text-anchor="middle" font-size="13" font-weight="700" fill="#344054">問い合わせ対応</text><rect x="540" y="334" width="220" height="30" rx="6" fill="#e8f1f8" stroke="#005a9c"/><text x="650.0" y="353.32" text-anchor="middle" font-size="12" fill="#005a9c" font-weight="700">業務固有の機能</text><path d="M650 364 V386" stroke="#1a7f37" stroke-width="2"/><rect x="40" y="386" width="720" height="32" rx="6" fill="#e6f4ea" stroke="#1a7f37"/><text x="400.0" y="406.68" text-anchor="middle" font-size="13" fill="#1a7f37" font-weight="700">共通の接続仕様（標準化）</text><path d="M108 418 V440" stroke="#1a7f37" stroke-width="2"/><rect x="40" y="440" width="136" height="36" rx="6" fill="#f6f8fa" stroke="#6a737d" stroke-dasharray="5 4"/><text x="108.0" y="462.32" text-anchor="middle" font-size="12" fill="#1a1a1a">チャットUI</text><path d="M254 418 V440" stroke="#1a7f37" stroke-width="2"/><rect x="186" y="440" width="136" height="36" rx="6" fill="#f6f8fa" stroke="#6a737d" stroke-dasharray="5 4"/><text x="254.0" y="462.32" text-anchor="middle" font-size="12" fill="#1a1a1a">検索</text><path d="M400 418 V440" stroke="#1a7f37" stroke-width="2"/><rect x="332" y="440" width="136" height="36" rx="6" fill="#f6f8fa" stroke="#6a737d" stroke-dasharray="5 4"/><text x="400.0" y="462.32" text-anchor="middle" font-size="12" fill="#1a1a1a">Workflow</text><path d="M546 418 V440" stroke="#1a7f37" stroke-width="2"/><rect x="478" y="440" width="136" height="36" rx="6" fill="#f6f8fa" stroke="#6a737d" stroke-dasharray="5 4"/><text x="546.0" y="462.32" text-anchor="middle" font-size="12" fill="#1a1a1a">ツール連携</text><path d="M692 418 V440" stroke="#1a7f37" stroke-width="2"/><rect x="624" y="440" width="136" height="36" rx="6" fill="#f6f8fa" stroke="#6a737d" stroke-dasharray="5 4"/><text x="692.0" y="462.32" text-anchor="middle" font-size="12" fill="#1a1a1a">通信・状態管理</text><text x="400" y="498" text-anchor="middle" font-size="12" fill="#57606a">一度作った部品を、どのアプリでも使う（共通化・部品化）</text></svg><figcaption>概念図。接続仕様は1台のサーバーではなく、つなぎ方の約束を指す。</figcaption></figure>
+<table><tr><th>考え方</th><th>意味</th></tr>
+<tr><td>共通化</td><td>同じ実装を使い回す</td></tr>
+<tr><td>部品化</td><td>再利用できる単位に切り出す</td></tr>
+<tr><td>標準化</td><td>つなぎ方の約束を揃え、異なる実装でもつながるようにする</td></tr></table>
+</section>
+<div class="part-divider"><h2>3. 技術の全体像</h2></div>
+<section>
+<p class="lead">これを、次の5つの技術で実現する。</p>
+<figure class="diagram"><svg aria-label="今回着目する5つの技術と、その位置" role="img" style="max-width:100%;height:auto" viewbox="0 0 800 270" width="800"><rect x="20" y="30" width="170" height="130" rx="9" fill="#f6f8fa" stroke="#c4c9cf" stroke-dasharray="5 4"></rect><text x="32" y="48" font-size="12" fill="#57606a">ブラウザ（業務画面）</text><rect x="315" y="30" width="170" height="130" rx="9" fill="#f6f8fa" stroke="#c4c9cf" stroke-dasharray="5 4"></rect><text x="327" y="48" font-size="12" fill="#57606a">バックエンド（AI処理）</text><rect x="610" y="30" width="170" height="130" rx="9" fill="#f6f8fa" stroke="#c4c9cf" stroke-dasharray="5 4"></rect><text x="622" y="48" font-size="12" fill="#57606a">外部機能（MCP Server）</text><text x="695" y="100" text-anchor="middle" font-size="12" fill="#57606a">検索・文書解析</text><text x="695" y="118" text-anchor="middle" font-size="12" fill="#57606a">業務ツール</text><g opacity="1"><rect x="35" y="72" width="140" height="58" rx="7" fill="#005a9c" fill-opacity=".1" stroke="#005a9c" stroke-width="1.4"></rect><text x="105" y="98" text-anchor="middle" font-size="16" font-weight="700" fill="#005a9c">TanStack AI</text><text x="105" y="116" text-anchor="middle" font-size="11" fill="#344054">通信・状態管理</text></g><g opacity="1"><rect x="330" y="72" width="140" height="58" rx="7" fill="#005a9c" fill-opacity=".1" stroke="#005a9c" stroke-width="1.4"></rect><text x="400" y="98" text-anchor="middle" font-size="16" font-weight="700" fill="#005a9c">MAF</text><text x="400" y="116" text-anchor="middle" font-size="11" fill="#344054">Agent・Workflowの実行</text></g><g opacity="1"><rect x="200" y="80" width="110" height="42" rx="7" fill="#1a7f37" fill-opacity=".1" stroke="#1a7f37" stroke-width="1.4"></rect><text x="255" y="98" text-anchor="middle" font-size="16" font-weight="700" fill="#1a7f37">AG-UI</text><text x="255" y="116" text-anchor="middle" font-size="11" fill="#344054">画面とAIのイベント</text></g><g opacity="1"><rect x="495" y="80" width="110" height="42" rx="7" fill="#1a7f37" fill-opacity=".1" stroke="#1a7f37" stroke-width="1.4"></rect><text x="550" y="98" text-anchor="middle" font-size="16" font-weight="700" fill="#1a7f37">MCP</text><text x="550" y="116" text-anchor="middle" font-size="11" fill="#344054">外部機能との接続</text></g><path d="M178 101 H198" fill="none" stroke="#1a7f37" stroke-width="2" opacity="1"></path><path d="M312 101 H328" fill="none" stroke="#1a7f37" stroke-width="2" opacity="1"></path><path d="M473 101 H493" fill="none" stroke="#1a7f37" stroke-width="2" opacity="1"></path><path d="M607 101 H622" fill="none" stroke="#1a7f37" stroke-width="2" opacity="1"></path><g opacity="1"><rect x="290" y="196" width="220" height="50" rx="7" fill="#8250df" fill-opacity=".1" stroke="#8250df" stroke-width="1.4"></rect><text x="400" y="218" text-anchor="middle" font-size="16" font-weight="700" fill="#8250df">MCP Apps</text><text x="400" y="236" text-anchor="middle" font-size="11" fill="#344054">外部機能のUIを画面に表示</text></g><g opacity="1"><path d="M695 160 V221 H512" fill="none" stroke="#8250df" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ar-purple)"></path><path d="M288 221 H105 V160" fill="none" stroke="#8250df" stroke-width="1.6" stroke-dasharray="6 4" marker-end="url(#ar-purple)"></path></g></svg><figcaption>色付きの5つが今回着目する技術（青：フレームワーク・ライブラリ、緑：接続の規格、紫：UIの連携）。灰色の点線の枠は、各技術が置かれる場所を示す。</figcaption></figure>
+<p>以降の章で、TanStack AI、AG-UI、MAF、MCP、MCP Appsの順に紹介する。</p>
+<details><summary>補足：技術の選定理由（代替候補と選定基準）</summary><div class="details-body"><h3>似たことができる技術（代替候補）</h3><p>各層には、同様のことができる技術が他にもある。</p><table>
+<tr><th>層</th><th>採用</th><th>層の間の境界（契約）</th><th>代替候補</th></tr>
+<tr><td>① 実行</td><td>MAF</td><td>AG-UI のイベント／MCP の呼出</td><td>LangGraph・Pydantic AI・直接SDK</td></tr>
+<tr><td>② 画面への配信</td><td>AG-UI ＋ TanStack AI</td><td>AG-UI のイベント</td><td>CopilotKit・Vercel AI SDK・自前</td></tr>
+<tr><td>③ 接続</td><td>MCP（Client経由）</td><td>tools/list・tools/call</td><td>REST・関数呼出</td></tr>
+<tr><td>④ 機能付きの画面</td><td>MCP Apps</td><td>ui:// のUI Resource と Host による隔離</td><td>React 共通部品</td></tr>
+</table><h3>選定の基準</h3><p>次の5つの基準で比較し、上の表の「採用」の技術を選んだ。</p><table>
+<tr><th>基準</th><th>見たこと</th></tr>
+<tr><td>標準・公式に乗れるか</td><td>ベンダーの公式SDKか、公開された仕様か。独自の仕様をなるべく持たない</td></tr>
+<tr><td>差し替えられるか</td><td>部品の境界が契約（入出力の約束）で決まっていて、片側を替えても反対側を直さずに済むか</td></tr>
+<tr><td>自社で書く量</td><td>行数より「責務」。何の責任を自分で持たずに済むか</td></tr>
+<tr><td>共通処理を差し込めるか</td><td>認可・承認・記録を、アプリごとではなく共通基盤で強制できる場所があるか</td></tr>
+<tr><td>弱点と撤退条件</td><td>版の変化の速さ、互換性。駄目なときにどこまで戻れるか</td></tr>
+</table><h3>各技術を使わない場合に必要な実装</h3><p>既存のフレームワークや共通規格を利用することで、次のような実装を繰り返す負担を減らせる。</p><table>
+<tr><th>層</th><th>なかったら、アプリごとに自作するもの</th><th>活用できる技術</th></tr>
+<tr><td>① 実行</td><td>モデルとツールを交互に呼ぶループと回数の上限、承認で止めて続きから再開する仕組み</td><td>MAF（Microsoft Agent Framework）</td></tr>
+<tr><td>② 画面への配信</td><td>イベントの種類と順序、画面側での受け取り、中断の伝え方</td><td>AG-UI ＋ TanStack AI</td></tr>
+<tr><td>③ 接続</td><td>ツールの一覧の取り方と呼び方、呼ぶたびの権限確認</td><td>MCP（Model Context Protocol）</td></tr>
+<tr><td>④ 機能付きの画面</td><td>画面の配布、隔離、画面からの呼出の認可</td><td>MCP Apps</td></tr>
+</table></div></details>
+</section>
+</main></body></html>
