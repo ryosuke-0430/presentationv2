@@ -15,11 +15,12 @@ export function McpAppHost({endpoint,payload,log}){
       const iframe=frame.current;
       bridge=new AppBridge(null,{name:'Reuse Demo Host',version:'1.0.0'},{serverTools:{}});
       bridge.oncalltool=async({name,arguments:args})=>{
-        if(payload.uri!=='ui://documents/search-results.html'||name!=='get_document')throw Error('Only get_document is allowed');
+        const route={get_document:'document',get_document_source:'source'}[name];
+        if(payload.uri!=='ui://documents/search-results.html'||!route)throw Error('Tool not allowed');
         if(args.dataset!==payload.arguments.dataset)throw Error('Dataset mismatch');
-        const result=await fetch(`${endpoint}/api/document`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({document_id:args.document_id})});
+        const result=await fetch(`${endpoint}/api/${route}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({document_id:args.document_id})});
         if(!result.ok)throw Error(`tools/call failed: ${result.status}`);
-        const value=await result.json();log('MCP','tools/call get_document 完了');return value;
+        const value=await result.json();log('MCP',`tools/call ${name} 完了`);return value;
       };
       bridge.oninitialized=async()=>{
         try{await bridge.sendToolInput({arguments:payload.arguments});await bridge.sendToolResult(payload.result);log('MCP Apps','View 初期化・結果配信完了');}catch(e){if(active)setError(String(e))}

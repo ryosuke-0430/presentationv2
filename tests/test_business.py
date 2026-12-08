@@ -1,5 +1,5 @@
 import unittest
-from mcp_server.search import search_documents,get_document
+from mcp_server.search import search_documents,get_document,get_document_source
 from apps.app_a.business import draft as draft_a
 from demo_snippets.app_b_business import draft as draft_b, evaluate
 class Tests(unittest.TestCase):
@@ -23,6 +23,14 @@ class Tests(unittest.TestCase):
         row=search_documents('多要素認証','past_cases')['documents'][0]
         self.assertNotIn('detail',row)
         self.assertIn('detail',get_document('past_cases',row['id']))
+
+    def test_source_pdf(self):
+        source=get_document_source('company_rules','RULE-001')
+        self.assertEqual(source['page'],2)
+        self.assertIn('100000円',source['quote'])
+        self.assertTrue(source['pdf_base64'].startswith('JVBERi'))  # base64 of %PDF-
+        self.assertNotIn('source',search_documents('PC購入','company_rules')['documents'][0])
+        with self.assertRaises(ValueError):get_document_source('company_rules','../documents')
 
     def test_no_results(self):self.assertEqual(search_documents('宇宙船','past_cases')['documents'],[])
     def test_wrong_dataset(self):

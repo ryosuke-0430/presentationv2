@@ -1,6 +1,7 @@
 """Default uses running TCP endpoints. --asgi executes the same assertions in-process."""
 import argparse
 import asyncio
+import base64
 from contextlib import AsyncExitStack
 import hashlib
 import json
@@ -65,6 +66,9 @@ async def run(apps, port, query, expected, ids, detail_text, branch=None):
         if ids:
             r = await client.post("/api/document",json={"document_id":ids[0]});r.raise_for_status()
             assert detail_text in unpack(r.json())["detail"]
+            r = await client.post("/api/source",json={"document_id":ids[0]});r.raise_for_status()
+            source = unpack(r.json())
+            assert source["id"]==ids[0] and source["page"]==2 and source["quote"] and base64.b64decode(source["pdf_base64"]).startswith(b"%PDF-")
         print(json.dumps({"port":port,"query":query,"runId":run_id,"dataset":health.json()["dataset"],"documents":ids,"answer":text,"events":[e["type"] for e in events],"resourceSHA256":digest},ensure_ascii=False))
         return digest
 
@@ -80,7 +84,7 @@ async def main(asgi):
         d=await run(apps,8002,"PC購入申請","保留",["RULE-001","RULE-002"],"100000円","hold_review")
         assert a==b==c==d
         if asgi:
-            for method,arg in [("tools/list",None),("tools/call","search_documents"),("resources/read",URI),("tools/call","get_document"),("tools/call","review_purchase"),("resources/read","ui://purchase/review.html")]:
+            for method,arg in [("tools/list",None),("tools/call","search_documents"),("resources/read",URI),("tools/call","get_document"),("tools/call","get_document_source"),("tools/call","review_purchase"),("resources/read","ui://purchase/review.html")]:
                 count = calls.count((method,arg))
                 assert (count >= 4 if method == "tools/list" else count == (3 if arg in ("review_purchase","ui://purchase/review.html") else 4)),(method,calls)
             print("MCP wire methods",json.dumps(calls))

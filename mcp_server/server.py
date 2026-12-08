@@ -1,7 +1,7 @@
 """Real MCP SDK / Streamable HTTP. One service is used by both apps."""
 from pathlib import Path
 from mcp.server.fastmcp import FastMCP
-from mcp_server.search import search_documents as search, get_document as detail
+from mcp_server.search import search_documents as search, get_document as detail, get_document_source as source
 
 URI = 'ui://documents/search-results.html'
 VIEW = Path(__file__).resolve().parents[1] / '.mcp-view.html'
@@ -16,6 +16,11 @@ def search_documents(query: str, dataset: str, limit: int = 3) -> dict:
 def get_document(dataset: str, document_id: str) -> dict:
     """Return a document in the specified collection."""
     return detail(dataset, document_id)
+
+@mcp.tool()
+def get_document_source(dataset: str, document_id: str) -> dict:
+    """Return the original PDF of a document and the passage to highlight."""
+    return source(dataset, document_id)
 
 @mcp.resource(URI, mime_type='text/html;profile=mcp-app')
 def search_results_ui() -> str:

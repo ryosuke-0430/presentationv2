@@ -41,6 +41,10 @@ def create_app(config, workflow_factory=build_workflow, extra_resources=None):
     async def get_doc(req: DocumentRequest):
         return await document(config.dataset,req.document_id)
 
+    @app.post('/api/source')
+    async def get_source(req: DocumentRequest):
+        return await document(config.dataset,req.document_id,'get_document_source')
+
     @app.post('/api/chat')
     async def chat(req: RunAgentInput):
         resume = req.resume[0] if req.resume else None

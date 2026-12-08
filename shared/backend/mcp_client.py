@@ -41,9 +41,9 @@ async def resource(uri=URI, url=URL):
         result = await client.read_resource(AnyUrl(uri))
         return wire(result)
 
-async def document(dataset, document_id):
+async def document(dataset, document_id, tool='get_document'):
     async with session() as client:
-        result = wire(await client.call_tool('get_document', {'dataset':dataset,'document_id':document_id}))
+        result = wire(await client.call_tool(tool, {'dataset':dataset,'document_id':document_id}))
         unpack(result)
         return result
 

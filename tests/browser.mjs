@@ -42,6 +42,36 @@ try {
   page.setDefaultTimeout(18000);
   page.on('pageerror',err=>console.error('PAGE ERROR',err.message));
   const searchOnly = process.argv.includes('--search-only');
+  // 原文PDF：隔離iframe内で描画し、根拠の引用文だけがハイライトされること。
+  const checkSource=async(frame,row,quote,file)=>{
+    await row.getByRole('button',{name:'原文を見る'}).click();
+    await frame.getByText('根拠の箇所をハイライト（2ページ）').waitFor();
+    assert.equal(await frame.locator('#page-number').innerText(),'2 / 2');
+    assert(await frame.locator('.hl').count()>0);
+    // The text under the highlight must be the quoted passage.
+    const covered=await frame.locator('#page').evaluate(box=>{
+      const marks=[...box.querySelectorAll('.hl')].map(m=>m.getBoundingClientRect());
+      const walker=document.createTreeWalker(box.querySelector('.textLayer'),NodeFilter.SHOW_TEXT);let text='';
+      for(let node;(node=walker.nextNode());)for(let i=0;i<node.data.length;i++){
+        const range=document.createRange();range.setStart(node,i);range.setEnd(node,i+1);const r=range.getBoundingClientRect();
+        const x=r.left+r.width/2,y=r.top+r.height/2;
+        if(marks.some(m=>x>m.left&&x<m.right&&y>m.top&&y<m.bottom))text+=node.data[i];
+      }
+      return text.normalize('NFKC').replace(/\s/g,'');
+    });
+    const expected=[...quote.normalize('NFKC')];
+    assert.equal([...covered].length,expected.length,covered);
+    assert([...covered].every((c,i)=>c===expected[i]||/[\u2e80-\u2eff]/.test(c)),covered);
+    if(process.env.DEMO_SCREENSHOTS) await page.screenshot({path:path.join(process.env.DEMO_SCREENSHOTS,file+'-source.png'),fullPage:true});
+    await frame.getByRole('button',{name:'前のページ'}).click();
+    await frame.getByText('このページに根拠箇所はありません').waitFor();
+    await frame.getByRole('button',{name:'根拠へ'}).click();
+    await frame.getByText('根拠の箇所をハイライト（2ページ）').waitFor();
+    await frame.getByRole('button',{name:'← 一覧'}).click();
+    await row.waitFor();
+  };
+  const ruleQuote='情報機器の購入金額が100000円以上の場合は、部門長の承認を必要とする。';
+  const caseQuote='対象システムの全利用者にMFAを適用し、緊急用アカウントは例外管理した。';
   const counts=async()=>[await page.locator('.reuse-seg.shared b').innerText(),await page.locator('.reuse-seg.own b').innerText()];
   if (searchOnly) {
     await page.goto('http://127.0.0.1:5174');
@@ -51,13 +81,14 @@ try {
     await row.getByRole('button',{name:'詳細を取得'}).click();
     await row.getByText('100000円',{exact:false}).waitFor();
     await frame.getByText('MCPで詳細取得完了').waitFor();
+    await checkSource(frame,row,ruleQuote,'app-b-search');
     await page.getByText('判定機能はまだありません').waitFor();
     assert.equal(await page.locator('iframe[title="MCP業務固有UI"]').count(),0);
     assert.equal(await page.locator('.b-stamp.on').count(),2);
     assert.equal(await page.locator('.b-next').count(),0);
     await page.getByRole('button',{name:'共通部品を表示'}).click();
     await page.locator('.reuse-node').filter({hasText:'DraftStep'}).waitFor();
-    assert.deepEqual(await counts(),['9','1']);
+    assert.deepEqual(await counts(),['9','2']);
     console.log(JSON.stringify({stage:'search-only',counts:await counts()}));
   }
   for(const [port,suffix,title,query,answer,id,detail] of searchOnly ? [] : [
@@ -81,7 +112,8 @@ try {
     const drawer=page.getByRole('complementary',{name:'共通部品の構成'});
     await drawer.locator('.reuse-node:not(.own)').filter({hasText:'SearchStep'}).waitFor();
     await drawer.locator('.reuse-node.own').filter({hasText:port===5174||suffix?'review_purchase':'回答書エディタ'}).first().waitFor();
-    if(port===5174) assert.deepEqual(await counts(),['8','5']);
+    if(port===5174) assert.deepEqual(await counts(),['8','6']);
+    if(port===5173&&!suffix) assert.deepEqual(await counts(),['9','2']);
     // Map and page are linked both ways.
     await drawer.locator('.reuse-node').filter({hasText:'検索結果UI'}).click();
     await page.locator('.mcp[data-reuse=search].reuse-flash').waitFor();
@@ -93,7 +125,8 @@ try {
     await row.getByRole('button',{name:'詳細を取得'}).click();
     await row.getByText(detail,{exact:false}).waitFor();
     await frame.getByText('MCPで詳細取得完了').waitFor();
-    for(const marker of ['RUN_STARTED','STEP_STARTED: search','tools/list → tools/call search_documents 完了',...(port===5174||suffix?['STEP_STARTED: review_purchase','tools/list → tools/call review_purchase 完了','STEP_STARTED: '+(suffix?'normal_route':'approval_required')]:['STEP_STARTED: draft']),'Agent.run completed','RUN_FINISHED','resources/read 完了','tools/call get_document 完了']){
+    await checkSource(frame,row,id==='CASE-001'?caseQuote:ruleQuote,suffix?'switch':port===5173?'app-a':'app-b');
+    for(const marker of ['RUN_STARTED','STEP_STARTED: search','tools/list → tools/call search_documents 完了',...(port===5174||suffix?['STEP_STARTED: review_purchase','tools/list → tools/call review_purchase 完了','STEP_STARTED: '+(suffix?'normal_route':'approval_required')]:['STEP_STARTED: draft']),'Agent.run completed','RUN_FINISHED','resources/read 完了','tools/call get_document 完了','tools/call get_document_source 完了']){
       await page.locator('.event').filter({hasText:marker}).first().waitFor();
     }
     if(port===5173&&!suffix){

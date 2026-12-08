@@ -4,7 +4,7 @@ import {createPortal} from 'react-dom';
 // "共通部品を表示": architecture map built from the live run, linked both ways to the outlined parts of the page.
 // Node -> page: a node with `sel` scrolls to and flashes those elements; one without flashes its log lines instead.
 // Page -> node: each outlined part gets a clickable badge that scrolls the map to its node.
-const SHARED_STEPS={search:['SearchStep','shared/backend/workflow.py'],draft:['DraftStep','shared/backend/workflow.py ＋ 業務別の文面関数']};
+const SHARED_STEPS={search:['SearchStep','shared/backend/workflow.py'],draft:['DraftStep','shared/backend/workflow.py']};
 const srvName=ws=>(ws.override||'').toUpperCase();
 
 function layers(ws,app){
@@ -23,7 +23,7 @@ function layers(ws,app){
     {name:'通信',nodes:[{key:'agui',log:tech('AG-UI'),title:'AG-UI',sub:`SSE → ${ws.endpoint}/api/chat`,lit:used('AG-UI')}]},
     {name:'Workflow（MAF）',flow:true,nodes:ws.steps.length?ws.steps.map(s=>SHARED_STEPS[s]?{key:'step-'+s,log:has(': '+s),title:SHARED_STEPS[s][0],sub:SHARED_STEPS[s][1],lit:true}:mine({key:'step-'+s,log:has(': '+s),title:s,sub:`${srv}で追加したExecutor`,lit:true}))
       :[{pending:true,title:'実行すると処理経路が表示されます'}]},
-    {name:'バックエンド',nodes:[{key:'adapter',log:tech('AG-UI'),title:'AG-UIアダプター',sub:'shared/backend/server.py',lit:used('AG-UI')},{key:'agent',log:has('Agent.run'),title:'Agent実行',sub:'run_stub_agent（モデルはスタブ）',lit:used('MAF')}]},
+    {name:'バックエンド',nodes:[{key:'adapter',log:tech('AG-UI'),title:'AG-UIアダプター',sub:'shared/backend/server.py',lit:used('AG-UI')},{key:'agent',log:has('Agent.run'),title:'Agent実行',sub:'run_stub_agent（モデルはスタブ）',lit:used('MAF')},mine({key:'config',log:has(': search'),title:'業務設定',sub:'AppConfig：検索先・指示・文面',lit:used('MAF')})]},
     {name:'MCP Server',nodes:[{key:'docs',log:e=>/search_documents|get_document/.test(e.text),title:'文書検索 :9000',sub:'search_documents ／ get_document',lit:!!ws.payload},
       ...(x?[mine({key:'tool',log:has(x.tool),title:x.tool,sub:`${srv}固有のMCP Server`,lit:true})]:[])]},
   ];
